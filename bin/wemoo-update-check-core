@@ -16,7 +16,7 @@ CACHE_FILE="$STATE_DIR/last-update-check"
 MARKER_FILE="$STATE_DIR/just-upgraded-from"
 SNOOZE_FILE="$STATE_DIR/update-snoozed"
 VERSION_FILE="$WEMOO_DIR/VERSION"
-REMOTE_URL="${WEMOO_REMOTE_URL:-https://raw.githubusercontent.com/agwax/wemoo/main/VERSION}"
+REMOTE_URL="${WEMOO_REMOTE_URL:-https://raw.githubusercontent.com/avadco/wemoo/main/VERSION}"
 
 # ─── Force flag (busts cache + snooze for standalone /wemoo-upgrade) ──
 if [ "${1:-}" = "--force" ]; then

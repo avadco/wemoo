@@ -3,7 +3,7 @@ name: plan-eng-review
 preamble-tier: 3
 version: 1.0.0
 description: |
-  MANUAL TRIGGER ONLY: invoke only when user types /wemoo:plan-eng-review.
+  MANUAL TRIGGER ONLY: invoke only when user types /plan-eng-review.
   Eng manager-mode plan review. Lock in the execution plan — architecture,
   data flow, diagrams, edge cases, test coverage, performance. Walks through
   issues interactively with opinionated recommendations. Use when asked to
@@ -26,22 +26,20 @@ allowed-tools:
 ## Preamble (run first)
 
 ```bash
-_UPD=$(${CLAUDE_PLUGIN_ROOT}/bin/wemoo-update-check 2>/dev/null || ${CLAUDE_PLUGIN_ROOT}/bin/wemoo-update-check 2>/dev/null || true)
-[ -n "$_UPD" ] && echo "$_UPD" || true
 mkdir -p $HOME/.wemoo/sessions
 touch $HOME/.wemoo/sessions/"$PPID"
 _SESSIONS=$(find $HOME/.wemoo/sessions -mmin -120 -type f 2>/dev/null | wc -l | tr -d ' ')
 find $HOME/.wemoo/sessions -mmin +120 -type f -delete 2>/dev/null || true
-_CONTRIB=$(${CLAUDE_PLUGIN_ROOT}/bin/wemoo-config get wemoo_contributor 2>/dev/null || true)
-_PROACTIVE=$(${CLAUDE_PLUGIN_ROOT}/bin/wemoo-config get proactive 2>/dev/null || echo "true")
+_CONTRIB=$($HOME/.claude/skills/wemoo/bin/wemoo-config get wemoo_contributor 2>/dev/null || true)
+_PROACTIVE=$($HOME/.claude/skills/wemoo/bin/wemoo-config get proactive 2>/dev/null || echo "true")
 _BRANCH=$(git branch --show-current 2>/dev/null || echo "unknown")
 echo "BRANCH: $_BRANCH"
 echo "PROACTIVE: $_PROACTIVE"
-source <(${CLAUDE_PLUGIN_ROOT}/bin/wemoo-repo-mode 2>/dev/null) || true
+source <($HOME/.claude/skills/wemoo/bin/wemoo-repo-mode 2>/dev/null) || true
 REPO_MODE=${REPO_MODE:-unknown}
 echo "REPO_MODE: $REPO_MODE"
 echo "LAKE_INTRO: $_LAKE_SEEN"
-_TEL=$(${CLAUDE_PLUGIN_ROOT}/bin/wemoo-config get telemetry 2>/dev/null || true)
+_TEL=$($HOME/.claude/skills/wemoo/bin/wemoo-config get telemetry 2>/dev/null || true)
 _TEL_PROMPTED=$([ -f $HOME/.wemoo/.telemetry-prompted ] && echo "yes" || echo "no")
 _TEL_START=$(date +%s)
 _SESSION_ID="$$-$(date +%s)"
@@ -55,7 +53,13 @@ echo '{"skill":"plan-eng-review","ts":"'$(date -u +%Y-%m-%dT%H:%M:%SZ)'","repo":
 If `PROACTIVE` is `"false"`, do not proactively suggest wemoo skills — only invoke
 them when the user explicitly asks. The user opted out of proactive suggestions.
 
-If output shows `UPGRADE_AVAILABLE <old> <new>`: read `${CLAUDE_PLUGIN_ROOT}/wemoo-upgrade/SKILL.md` and follow the "Inline upgrade flow" (auto-upgrade if configured, otherwise AskUserQuestion with 4 options, write snooze state if declined). If `JUST_UPGRADED <from> <to>`: tell user "Running wemoo v{to} (just updated!)" and continue.
+## Pre-check
+
+Check the SessionStart hook output in this conversation context for `WEMOO_AUTO_UPDATE=`.
+If it says `WEMOO_AUTO_UPDATE=false`, use AskUserQuestion to ask:
+"Auto-updates are off. Run /wemoo-update to enable?" If yes, invoke
+`/wemoo-update`. If `WEMOO_AUTO_UPDATE=true` or not found, proceed directly
+without mentioning it.
 
 If `LAKE_INTRO` is `no`: Before continuing, introduce the Completeness Principle.
 Tell the user: "wemoo follows the **Go all the way** principle — always do the complete
@@ -78,7 +82,7 @@ Options:
 - A) Help wemoo get better! (recommended)
 - B) No thanks
 
-If A: run `${CLAUDE_PLUGIN_ROOT}/bin/wemoo-config set telemetry community`
+If A: run `$HOME/.claude/skills/wemoo/bin/wemoo-config set telemetry community`
 
 If B: ask a follow-up AskUserQuestion:
 
@@ -89,8 +93,8 @@ Options:
 - A) Sure, anonymous is fine
 - B) No thanks, fully off
 
-If B→A: run `${CLAUDE_PLUGIN_ROOT}/bin/wemoo-config set telemetry anonymous`
-If B→B: run `${CLAUDE_PLUGIN_ROOT}/bin/wemoo-config set telemetry off`
+If B→A: run `$HOME/.claude/skills/wemoo/bin/wemoo-config set telemetry anonymous`
+If B→B: run `$HOME/.claude/skills/wemoo/bin/wemoo-config set telemetry off`
 
 Always run:
 ```bash
@@ -136,7 +140,7 @@ Always flag anything that looks wrong — one sentence, what you noticed and its
 
 ## Search Before Building
 
-Before building anything unfamiliar, **search first.** See `${CLAUDE_PLUGIN_ROOT}/ETHOS.md`.
+Before building anything unfamiliar, **search first.** See `~/.claude/skills/wemoo/ETHOS.md`.
 - **Layer 1** (tried and true) — don't reinvent. **Layer 2** (new and popular) — scrutinize. **Layer 3** (first principles) — prize above all.
 
 **Eureka:** When first-principles reasoning contradicts conventional wisdom, name it and log:
@@ -223,7 +227,7 @@ When you are in plan mode and about to call ExitPlanMode:
 3. If it does NOT — run this command:
 
 \`\`\`bash
-${CLAUDE_PLUGIN_ROOT}/bin/wemoo-review-read
+$HOME/.claude/skills/wemoo/bin/wemoo-review-read
 \`\`\`
 
 Then write a `## WEMOO REVIEW REPORT` section to the end of the plan file:
@@ -311,25 +315,25 @@ skill before proceeding.
 
 Say to the user via AskUserQuestion:
 
-> "No design doc found for this branch. `/wemoo:office-hours` produces a structured problem
+> "No design doc found for this branch. `/office-hours` produces a structured problem
 > statement, premise challenge, and explored alternatives — it gives this review much
 > sharper input to work with. Takes about 10 minutes. The design doc is per-feature,
 > not per-product — it captures the thinking behind this specific change."
 
 Options:
-- A) Run /wemoo:office-hours now (we'll pick up the review right after)
+- A) Run /office-hours now (we'll pick up the review right after)
 - B) Skip — proceed with standard review
 
 If they skip: "No worries — standard review. If you ever want sharper input, try
-/wemoo:office-hours first next time." Then proceed normally. Do not re-offer later in the session.
+/office-hours first next time." Then proceed normally. Do not re-offer later in the session.
 
 If they choose A:
 
-Say: "Running /wemoo:office-hours inline. Once the design doc is ready, I'll pick up
+Say: "Running /office-hours inline. Once the design doc is ready, I'll pick up
 the review right where we left off."
 
 Read the office-hours skill file from disk using the Read tool:
-`${CLAUDE_PLUGIN_ROOT}/office-hours/SKILL.md`
+`$HOME/.claude/skills/wemoo/office-hours/SKILL.md`
 
 Follow it inline, **skipping these sections** (already handled by the parent skill):
 - Preamble (run first)
@@ -341,11 +345,11 @@ Follow it inline, **skipping these sections** (already handled by the parent ski
 - Telemetry (run last)
 
 If the Read fails (file not found), say:
-"Could not load /wemoo:office-hours — proceeding with standard review."
+"Could not load /office-hours — proceeding with standard review."
 
-After /wemoo:office-hours completes, re-run the design doc check:
+After /office-hours completes, re-run the design doc check:
 ```bash
-SLUG=$(${CLAUDE_PLUGIN_ROOT}/browse/bin/remote-slug 2>/dev/null || basename "$(git rev-parse --show-toplevel 2>/dev/null || pwd)")
+SLUG=$($HOME/.claude/skills/wemoo/browse/bin/remote-slug 2>/dev/null || basename "$(git rev-parse --show-toplevel 2>/dev/null || pwd)")
 BRANCH=$(git rev-parse --abbrev-ref HEAD 2>/dev/null | tr '/' '-' || echo 'no-branch')
 DESIGN=$(ls -t $HOME/.wemoo/projects/$SLUG/*-$BRANCH-design-*.md 2>/dev/null | head -1)
 [ -z "$DESIGN" ] && DESIGN=$(ls -t $HOME/.wemoo/projects/$SLUG/*-design-*.md 2>/dev/null | head -1)
@@ -581,7 +585,7 @@ The plan should be complete enough that when implementation begins, every test i
 After producing the coverage diagram, write a test plan artifact to the project directory so `/wemoo:qa` and `/wemoo:qa-only` can consume it as primary test input:
 
 ```bash
-eval "$(${CLAUDE_PLUGIN_ROOT}/bin/wemoo-slug 2>/dev/null)" && mkdir -p $HOME/.wemoo/projects/$SLUG
+eval "$($HOME/.claude/skills/wemoo/bin/wemoo-slug 2>/dev/null)" && mkdir -p $HOME/.wemoo/projects/$SLUG
 USER=$(whoami)
 DATETIME=$(date +%Y%m%d-%H%M%S)
 ```
@@ -731,7 +735,7 @@ If no tension points exist, note: "No cross-model tension — both reviewers agr
 
 **Persist the result:**
 ```bash
-${CLAUDE_PLUGIN_ROOT}/bin/wemoo-review-log '{"skill":"codex-plan-review","timestamp":"'"$(date -u +%Y-%m-%dT%H:%M:%SZ)"'","status":"STATUS","source":"SOURCE","commit":"'"$(git rev-parse --short HEAD)"'"}'
+$HOME/.claude/skills/wemoo/bin/wemoo-review-log '{"skill":"codex-plan-review","timestamp":"'"$(date -u +%Y-%m-%dT%H:%M:%SZ)"'","status":"STATUS","source":"SOURCE","commit":"'"$(git rev-parse --short HEAD)"'"}'
 ```
 
 Substitute: STATUS = "clean" if no findings, "issues_found" if findings exist.
@@ -836,7 +840,7 @@ Substitute values from the Completion Summary:
 After completing the review, read the review log and config to display the dashboard.
 
 ```bash
-${CLAUDE_PLUGIN_ROOT}/bin/wemoo-review-read
+$HOME/.claude/skills/wemoo/bin/wemoo-review-read
 ```
 
 Parse the output. Find the most recent entry for each skill (plan-ceo-review, plan-eng-review, review, plan-design-review, design-review-lite, adversarial-review, codex-review, codex-plan-review). Ignore entries with timestamps older than 7 days. For the Eng Review row, show whichever is more recent between `review` (diff-scoped pre-landing review) and `plan-eng-review` (plan-stage architecture review). Append "(DIFF)" or "(PLAN)" to the status to distinguish. For the Adversarial row, show whichever is more recent between `adversarial-review` (new auto-scaled) and `codex-review` (legacy). For Design Review, show whichever is more recent between `plan-design-review` (full visual audit) and `design-review-lite` (code-level check). Append "(FULL)" or "(LITE)" to the status to distinguish. Display:

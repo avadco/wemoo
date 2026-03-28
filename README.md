@@ -5,5 +5,5 @@ Turn one AI assistant into a team of specialists. Each slash command activates a
 ## Install
 
 ```bash
-claude plugin marketplace add agwax/wemoo && claude plugin install wemoo@agwax-wemoo
+claude plugin marketplace add avadco/wemoo && claude plugin install wemoo@avadco-wemoo
 ```

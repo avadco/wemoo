@@ -3,7 +3,7 @@ name: ship
 preamble-tier: 4
 version: 1.0.0
 description: |
-  MANUAL TRIGGER ONLY: invoke only when user types /wemoo:ship.
+  MANUAL TRIGGER ONLY: invoke only when user types /ship.
   Ship workflow: detect + merge base branch, run tests, review diff, bump VERSION, update CHANGELOG, commit, push, create PR. Use when asked to "ship", "deploy", "push to main", "create a PR", or "merge and push".
   Proactively suggest when the user says code is ready or asks about deploying.
 allowed-tools:
@@ -23,22 +23,20 @@ allowed-tools:
 ## Preamble (run first)
 
 ```bash
-_UPD=$(${CLAUDE_PLUGIN_ROOT}/bin/wemoo-update-check 2>/dev/null || ${CLAUDE_PLUGIN_ROOT}/bin/wemoo-update-check 2>/dev/null || true)
-[ -n "$_UPD" ] && echo "$_UPD" || true
 mkdir -p $HOME/.wemoo/sessions
 touch $HOME/.wemoo/sessions/"$PPID"
 _SESSIONS=$(find $HOME/.wemoo/sessions -mmin -120 -type f 2>/dev/null | wc -l | tr -d ' ')
 find $HOME/.wemoo/sessions -mmin +120 -type f -delete 2>/dev/null || true
-_CONTRIB=$(${CLAUDE_PLUGIN_ROOT}/bin/wemoo-config get wemoo_contributor 2>/dev/null || true)
-_PROACTIVE=$(${CLAUDE_PLUGIN_ROOT}/bin/wemoo-config get proactive 2>/dev/null || echo "true")
+_CONTRIB=$($HOME/.claude/skills/wemoo/bin/wemoo-config get wemoo_contributor 2>/dev/null || true)
+_PROACTIVE=$($HOME/.claude/skills/wemoo/bin/wemoo-config get proactive 2>/dev/null || echo "true")
 _BRANCH=$(git branch --show-current 2>/dev/null || echo "unknown")
 echo "BRANCH: $_BRANCH"
 echo "PROACTIVE: $_PROACTIVE"
-source <(${CLAUDE_PLUGIN_ROOT}/bin/wemoo-repo-mode 2>/dev/null) || true
+source <($HOME/.claude/skills/wemoo/bin/wemoo-repo-mode 2>/dev/null) || true
 REPO_MODE=${REPO_MODE:-unknown}
 echo "REPO_MODE: $REPO_MODE"
 echo "LAKE_INTRO: $_LAKE_SEEN"
-_TEL=$(${CLAUDE_PLUGIN_ROOT}/bin/wemoo-config get telemetry 2>/dev/null || true)
+_TEL=$($HOME/.claude/skills/wemoo/bin/wemoo-config get telemetry 2>/dev/null || true)
 _TEL_PROMPTED=$([ -f $HOME/.wemoo/.telemetry-prompted ] && echo "yes" || echo "no")
 _TEL_START=$(date +%s)
 _SESSION_ID="$$-$(date +%s)"
@@ -52,7 +50,13 @@ echo '{"skill":"ship","ts":"'$(date -u +%Y-%m-%dT%H:%M:%SZ)'","repo":"'$(basenam
 If `PROACTIVE` is `"false"`, do not proactively suggest wemoo skills — only invoke
 them when the user explicitly asks. The user opted out of proactive suggestions.
 
-If output shows `UPGRADE_AVAILABLE <old> <new>`: read `${CLAUDE_PLUGIN_ROOT}/wemoo-upgrade/SKILL.md` and follow the "Inline upgrade flow" (auto-upgrade if configured, otherwise AskUserQuestion with 4 options, write snooze state if declined). If `JUST_UPGRADED <from> <to>`: tell user "Running wemoo v{to} (just updated!)" and continue.
+## Pre-check
+
+Check the SessionStart hook output in this conversation context for `WEMOO_AUTO_UPDATE=`.
+If it says `WEMOO_AUTO_UPDATE=false`, use AskUserQuestion to ask:
+"Auto-updates are off. Run /wemoo-update to enable?" If yes, invoke
+`/wemoo-update`. If `WEMOO_AUTO_UPDATE=true` or not found, proceed directly
+without mentioning it.
 
 If `LAKE_INTRO` is `no`: Before continuing, introduce the Completeness Principle.
 Tell the user: "wemoo follows the **Go all the way** principle — always do the complete
@@ -75,7 +79,7 @@ Options:
 - A) Help wemoo get better! (recommended)
 - B) No thanks
 
-If A: run `${CLAUDE_PLUGIN_ROOT}/bin/wemoo-config set telemetry community`
+If A: run `$HOME/.claude/skills/wemoo/bin/wemoo-config set telemetry community`
 
 If B: ask a follow-up AskUserQuestion:
 
@@ -86,8 +90,8 @@ Options:
 - A) Sure, anonymous is fine
 - B) No thanks, fully off
 
-If B→A: run `${CLAUDE_PLUGIN_ROOT}/bin/wemoo-config set telemetry anonymous`
-If B→B: run `${CLAUDE_PLUGIN_ROOT}/bin/wemoo-config set telemetry off`
+If B→A: run `$HOME/.claude/skills/wemoo/bin/wemoo-config set telemetry anonymous`
+If B→B: run `$HOME/.claude/skills/wemoo/bin/wemoo-config set telemetry off`
 
 Always run:
 ```bash
@@ -133,7 +137,7 @@ Always flag anything that looks wrong — one sentence, what you noticed and its
 
 ## Search Before Building
 
-Before building anything unfamiliar, **search first.** See `${CLAUDE_PLUGIN_ROOT}/ETHOS.md`.
+Before building anything unfamiliar, **search first.** See `~/.claude/skills/wemoo/ETHOS.md`.
 - **Layer 1** (tried and true) — don't reinvent. **Layer 2** (new and popular) — scrutinize. **Layer 3** (first principles) — prize above all.
 
 **Eureka:** When first-principles reasoning contradicts conventional wisdom, name it and log:
@@ -220,7 +224,7 @@ When you are in plan mode and about to call ExitPlanMode:
 3. If it does NOT — run this command:
 
 \`\`\`bash
-${CLAUDE_PLUGIN_ROOT}/bin/wemoo-review-read
+$HOME/.claude/skills/wemoo/bin/wemoo-review-read
 \`\`\`
 
 Then write a `## WEMOO REVIEW REPORT` section to the end of the plan file:
@@ -307,7 +311,7 @@ You are running the `/wemoo:ship` workflow. This is a **non-interactive, fully a
 After completing the review, read the review log and config to display the dashboard.
 
 ```bash
-${CLAUDE_PLUGIN_ROOT}/bin/wemoo-review-read
+$HOME/.claude/skills/wemoo/bin/wemoo-review-read
 ```
 
 Parse the output. Find the most recent entry for each skill (plan-ceo-review, plan-eng-review, review, plan-design-review, design-review-lite, adversarial-review, codex-review, codex-plan-review). Ignore entries with timestamps older than 7 days. For the Eng Review row, show whichever is more recent between `review` (diff-scoped pre-landing review) and `plan-eng-review` (plan-stage architecture review). Append "(DIFF)" or "(PLAN)" to the status to distinguish. For the Adversarial row, show whichever is more recent between `adversarial-review` (new auto-scaled) and `codex-review` (legacy). For Design Review, show whichever is more recent between `plan-design-review` (full visual audit) and `design-review-lite` (code-level check). Append "(FULL)" or "(LITE)" to the status to distinguish. Display:
@@ -351,7 +355,7 @@ If the Eng Review is NOT "CLEAR":
 
 1. **Check for a prior override on this branch:**
    ```bash
-   eval "$(${CLAUDE_PLUGIN_ROOT}/bin/wemoo-slug 2>/dev/null)"
+   eval "$($HOME/.claude/skills/wemoo/bin/wemoo-slug 2>/dev/null)"
    grep '"skill":"ship-review-override"' $HOME/.wemoo/projects/$SLUG/$BRANCH-reviews.jsonl 2>/dev/null || echo "NO_OVERRIDE"
    ```
    If an override exists, display the dashboard and note "Review gate previously accepted — continuing." Do NOT ask again.
@@ -365,7 +369,7 @@ If the Eng Review is NOT "CLEAR":
 
 3. **If the user chooses A or C,** persist the decision so future `/wemoo:ship` runs on this branch skip the gate:
    ```bash
-   eval "$(${CLAUDE_PLUGIN_ROOT}/bin/wemoo-slug 2>/dev/null)"
+   eval "$($HOME/.claude/skills/wemoo/bin/wemoo-slug 2>/dev/null)"
    echo '{"skill":"ship-review-override","timestamp":"'"$(date -u +%Y-%m-%dT%H:%M:%SZ)"'","decision":"USER_CHOICE"}' >> $HOME/.wemoo/projects/$SLUG/$BRANCH-reviews.jsonl
    ```
    Substitute USER_CHOICE with "ship_anyway" or "not_relevant".
@@ -952,7 +956,7 @@ Coverage line: `Test Coverage Audit: N new code paths. M covered (X%). K tests g
 After producing the coverage diagram, write a test plan artifact so `/wemoo:qa` and `/wemoo:qa-only` can consume it:
 
 ```bash
-eval "$(${CLAUDE_PLUGIN_ROOT}/bin/wemoo-slug 2>/dev/null)" && mkdir -p $HOME/.wemoo/projects/$SLUG
+eval "$($HOME/.claude/skills/wemoo/bin/wemoo-slug 2>/dev/null)" && mkdir -p $HOME/.wemoo/projects/$SLUG
 USER=$(whoami)
 DATETIME=$(date +%Y%m%d-%H%M%S)
 ```
@@ -997,7 +1001,7 @@ Review the diff for structural issues that tests don't catch.
 Check if the diff touches frontend files using `wemoo-diff-scope`:
 
 ```bash
-source <(${CLAUDE_PLUGIN_ROOT}/bin/wemoo-diff-scope <base> 2>/dev/null)
+source <($HOME/.claude/skills/wemoo/bin/wemoo-diff-scope <base> 2>/dev/null)
 ```
 
 **If `SCOPE_FRONTEND=false`:** Skip design review silently. No output.
@@ -1020,7 +1024,7 @@ source <(${CLAUDE_PLUGIN_ROOT}/bin/wemoo-diff-scope <base> 2>/dev/null)
 6. **Log the result** for the Review Readiness Dashboard:
 
 ```bash
-${CLAUDE_PLUGIN_ROOT}/bin/wemoo-review-log '{"skill":"design-review-lite","timestamp":"TIMESTAMP","status":"STATUS","findings":N,"auto_fixed":M,"commit":"COMMIT"}'
+$HOME/.claude/skills/wemoo/bin/wemoo-review-log '{"skill":"design-review-lite","timestamp":"TIMESTAMP","status":"STATUS","findings":N,"auto_fixed":M,"commit":"COMMIT"}'
 ```
 
 Substitute: TIMESTAMP = ISO 8601 datetime, STATUS = "clean" if 0 findings or "issues_found", N = total findings, M = auto-fixed count, COMMIT = output of `git rev-parse --short HEAD`.
@@ -1124,7 +1128,7 @@ DIFF_DEL=$(git diff origin/<base> --stat | tail -1 | grep -oE '[0-9]+ deletion' 
 DIFF_TOTAL=$((DIFF_INS + DIFF_DEL))
 which codex 2>/dev/null && echo "CODEX_AVAILABLE" || echo "CODEX_NOT_AVAILABLE"
 # Respect old opt-out
-OLD_CFG=$(${CLAUDE_PLUGIN_ROOT}/bin/wemoo-config get codex_reviews 2>/dev/null || true)
+OLD_CFG=$($HOME/.claude/skills/wemoo/bin/wemoo-config get codex_reviews 2>/dev/null || true)
 echo "DIFF_SIZE: $DIFF_TOTAL"
 echo "OLD_CFG: ${OLD_CFG:-not_set}"
 ```
@@ -1180,7 +1184,7 @@ If the subagent fails or times out: "Claude adversarial subagent unavailable. Co
 
 **Persist the review result:**
 ```bash
-${CLAUDE_PLUGIN_ROOT}/bin/wemoo-review-log '{"skill":"adversarial-review","timestamp":"'"$(date -u +%Y-%m-%dT%H:%M:%SZ)"'","status":"STATUS","source":"SOURCE","tier":"medium","commit":"'"$(git rev-parse --short HEAD)"'"}'
+$HOME/.claude/skills/wemoo/bin/wemoo-review-log '{"skill":"adversarial-review","timestamp":"'"$(date -u +%Y-%m-%dT%H:%M:%SZ)"'","status":"STATUS","source":"SOURCE","tier":"medium","commit":"'"$(git rev-parse --short HEAD)"'"}'
 ```
 Substitute STATUS: "clean" if no findings, "issues_found" if findings exist. SOURCE: "codex" if Codex ran, "claude" if subagent ran. If both failed, do NOT persist.
 
@@ -1219,11 +1223,11 @@ After stderr: `rm -f "$TMPERR"`
 
 **3. Codex adversarial challenge (if available):** Run `codex exec` with the adversarial prompt (same as medium tier).
 
-If Codex is not available for steps 1 and 3, note to the user: "Codex CLI not found — large-diff review ran Claude structured + Claude adversarial (2 of 4 passes). Install Codex for full 4-pass coverage: `npm install -g @openai/wemoo:codex`"
+If Codex is not available for steps 1 and 3, note to the user: "Codex CLI not found — large-diff review ran Claude structured + Claude adversarial (2 of 4 passes). Install Codex for full 4-pass coverage: `npm install -g @openai/codex`"
 
 **Persist the review result AFTER all passes complete** (not after each sub-step):
 ```bash
-${CLAUDE_PLUGIN_ROOT}/bin/wemoo-review-log '{"skill":"adversarial-review","timestamp":"'"$(date -u +%Y-%m-%dT%H:%M:%SZ)"'","status":"STATUS","source":"SOURCE","tier":"large","gate":"GATE","commit":"'"$(git rev-parse --short HEAD)"'"}'
+$HOME/.claude/skills/wemoo/bin/wemoo-review-log '{"skill":"adversarial-review","timestamp":"'"$(date -u +%Y-%m-%dT%H:%M:%SZ)"'","status":"STATUS","source":"SOURCE","tier":"large","gate":"GATE","commit":"'"$(git rev-parse --short HEAD)"'"}'
 ```
 Substitute: STATUS = "clean" if no findings across ALL passes, "issues_found" if any pass found issues. SOURCE = "both" if Codex ran, "claude" if only Claude subagent ran. GATE = the Codex structured review gate result ("pass"/"fail"), or "informational" if Codex was unavailable. If all passes failed, do NOT persist.
 

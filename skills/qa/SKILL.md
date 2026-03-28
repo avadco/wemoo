@@ -3,7 +3,7 @@ name: qa
 preamble-tier: 4
 version: 2.0.0
 description: |
-  MANUAL TRIGGER ONLY: invoke only when user types /wemoo:qa.
+  MANUAL TRIGGER ONLY: invoke only when user types /qa.
   Systematically QA test a web application and fix bugs found. Runs QA testing,
   then iteratively fixes bugs in source code, committing each fix atomically and
   re-verifying. Use when asked to "qa", "QA", "test this site", "find bugs",
@@ -28,22 +28,20 @@ allowed-tools:
 ## Preamble (run first)
 
 ```bash
-_UPD=$(${CLAUDE_PLUGIN_ROOT}/bin/wemoo-update-check 2>/dev/null || ${CLAUDE_PLUGIN_ROOT}/bin/wemoo-update-check 2>/dev/null || true)
-[ -n "$_UPD" ] && echo "$_UPD" || true
 mkdir -p $HOME/.wemoo/sessions
 touch $HOME/.wemoo/sessions/"$PPID"
 _SESSIONS=$(find $HOME/.wemoo/sessions -mmin -120 -type f 2>/dev/null | wc -l | tr -d ' ')
 find $HOME/.wemoo/sessions -mmin +120 -type f -delete 2>/dev/null || true
-_CONTRIB=$(${CLAUDE_PLUGIN_ROOT}/bin/wemoo-config get wemoo_contributor 2>/dev/null || true)
-_PROACTIVE=$(${CLAUDE_PLUGIN_ROOT}/bin/wemoo-config get proactive 2>/dev/null || echo "true")
+_CONTRIB=$($HOME/.claude/skills/wemoo/bin/wemoo-config get wemoo_contributor 2>/dev/null || true)
+_PROACTIVE=$($HOME/.claude/skills/wemoo/bin/wemoo-config get proactive 2>/dev/null || echo "true")
 _BRANCH=$(git branch --show-current 2>/dev/null || echo "unknown")
 echo "BRANCH: $_BRANCH"
 echo "PROACTIVE: $_PROACTIVE"
-source <(${CLAUDE_PLUGIN_ROOT}/bin/wemoo-repo-mode 2>/dev/null) || true
+source <($HOME/.claude/skills/wemoo/bin/wemoo-repo-mode 2>/dev/null) || true
 REPO_MODE=${REPO_MODE:-unknown}
 echo "REPO_MODE: $REPO_MODE"
 echo "LAKE_INTRO: $_LAKE_SEEN"
-_TEL=$(${CLAUDE_PLUGIN_ROOT}/bin/wemoo-config get telemetry 2>/dev/null || true)
+_TEL=$($HOME/.claude/skills/wemoo/bin/wemoo-config get telemetry 2>/dev/null || true)
 _TEL_PROMPTED=$([ -f $HOME/.wemoo/.telemetry-prompted ] && echo "yes" || echo "no")
 _TEL_START=$(date +%s)
 _SESSION_ID="$$-$(date +%s)"
@@ -57,7 +55,13 @@ echo '{"skill":"qa","ts":"'$(date -u +%Y-%m-%dT%H:%M:%SZ)'","repo":"'$(basename 
 If `PROACTIVE` is `"false"`, do not proactively suggest wemoo skills — only invoke
 them when the user explicitly asks. The user opted out of proactive suggestions.
 
-If output shows `UPGRADE_AVAILABLE <old> <new>`: read `${CLAUDE_PLUGIN_ROOT}/wemoo-upgrade/SKILL.md` and follow the "Inline upgrade flow" (auto-upgrade if configured, otherwise AskUserQuestion with 4 options, write snooze state if declined). If `JUST_UPGRADED <from> <to>`: tell user "Running wemoo v{to} (just updated!)" and continue.
+## Pre-check
+
+Check the SessionStart hook output in this conversation context for `WEMOO_AUTO_UPDATE=`.
+If it says `WEMOO_AUTO_UPDATE=false`, use AskUserQuestion to ask:
+"Auto-updates are off. Run /wemoo-update to enable?" If yes, invoke
+`/wemoo-update`. If `WEMOO_AUTO_UPDATE=true` or not found, proceed directly
+without mentioning it.
 
 If `LAKE_INTRO` is `no`: Before continuing, introduce the Completeness Principle.
 Tell the user: "wemoo follows the **Go all the way** principle — always do the complete
@@ -80,7 +84,7 @@ Options:
 - A) Help wemoo get better! (recommended)
 - B) No thanks
 
-If A: run `${CLAUDE_PLUGIN_ROOT}/bin/wemoo-config set telemetry community`
+If A: run `$HOME/.claude/skills/wemoo/bin/wemoo-config set telemetry community`
 
 If B: ask a follow-up AskUserQuestion:
 
@@ -91,8 +95,8 @@ Options:
 - A) Sure, anonymous is fine
 - B) No thanks, fully off
 
-If B→A: run `${CLAUDE_PLUGIN_ROOT}/bin/wemoo-config set telemetry anonymous`
-If B→B: run `${CLAUDE_PLUGIN_ROOT}/bin/wemoo-config set telemetry off`
+If B→A: run `$HOME/.claude/skills/wemoo/bin/wemoo-config set telemetry anonymous`
+If B→B: run `$HOME/.claude/skills/wemoo/bin/wemoo-config set telemetry off`
 
 Always run:
 ```bash
@@ -138,7 +142,7 @@ Always flag anything that looks wrong — one sentence, what you noticed and its
 
 ## Search Before Building
 
-Before building anything unfamiliar, **search first.** See `${CLAUDE_PLUGIN_ROOT}/ETHOS.md`.
+Before building anything unfamiliar, **search first.** See `~/.claude/skills/wemoo/ETHOS.md`.
 - **Layer 1** (tried and true) — don't reinvent. **Layer 2** (new and popular) — scrutinize. **Layer 3** (first principles) — prize above all.
 
 **Eureka:** When first-principles reasoning contradicts conventional wisdom, name it and log:
@@ -225,7 +229,7 @@ When you are in plan mode and about to call ExitPlanMode:
 3. If it does NOT — run this command:
 
 \`\`\`bash
-${CLAUDE_PLUGIN_ROOT}/bin/wemoo-review-read
+$HOME/.claude/skills/wemoo/bin/wemoo-review-read
 \`\`\`
 
 Then write a `## WEMOO REVIEW REPORT` section to the end of the plan file:
@@ -320,8 +324,8 @@ After the user chooses, execute their choice (commit or stash), then continue wi
 ```bash
 _ROOT=$(git rev-parse --show-toplevel 2>/dev/null)
 B=""
-[ -n "$_ROOT" ] && [ -x "$_ROOT/${CLAUDE_PLUGIN_ROOT}/browse/dist/wemoo:browse" ] && B="$_ROOT/${CLAUDE_PLUGIN_ROOT}/browse/dist/wemoo:browse"
-[ -z "$B" ] && B=${CLAUDE_PLUGIN_ROOT}/browse/dist/wemoo:browse
+[ -n "$_ROOT" ] && [ -x "$_ROOT/.claude/skills/wemoo/browse/dist/browse" ] && B="$_ROOT/.claude/skills/wemoo/browse/dist/browse"
+[ -z "$B" ] && B=$HOME/.claude/skills/wemoo/browse/dist/browse
 if [ -x "$B" ]; then
   echo "READY: $B"
 else
@@ -503,7 +507,7 @@ Before falling back to git diff heuristics, check for richer test plan sources:
 
 1. **Project-scoped test plans:** Check `$HOME/.wemoo/projects/` for recent `*-test-plan-*.md` files for this repo
    ```bash
-   eval "$(${CLAUDE_PLUGIN_ROOT}/bin/wemoo-slug 2>/dev/null)"
+   eval "$($HOME/.claude/skills/wemoo/bin/wemoo-slug 2>/dev/null)"
    ls -t $HOME/.wemoo/projects/$SLUG/*-test-plan-*.md 2>/dev/null | head -1
    ```
 2. **Conversation context:** Check if a prior `/wemoo:plan-eng-review` or `/wemoo:plan-ceo-review` produced test plan output in this conversation
@@ -967,7 +971,7 @@ Write the report to both local and project-scoped locations:
 
 **Project-scoped:** Write test outcome artifact for cross-session context:
 ```bash
-eval "$(${CLAUDE_PLUGIN_ROOT}/bin/wemoo-slug 2>/dev/null)" && mkdir -p $HOME/.wemoo/projects/$SLUG
+eval "$($HOME/.claude/skills/wemoo/bin/wemoo-slug 2>/dev/null)" && mkdir -p $HOME/.wemoo/projects/$SLUG
 ```
 Write to `$HOME/.wemoo/projects/{slug}/{user}-{branch}-test-outcome-{datetime}.md`
 

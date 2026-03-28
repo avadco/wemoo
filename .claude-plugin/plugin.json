@@ -1,12 +1,12 @@
 {
   "name": "wemoo",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "description": "AI-powered specialist workflows for Claude Code. Use for /wemoo:review, /wemoo:ship, /wemoo:qa, /wemoo:browse, /wemoo:investigate, /wemoo:retro, /wemoo:plan-eng-review, /wemoo:plan-design-review, /wemoo:plan-ceo-review, /wemoo:design-consultation, /wemoo:design-review, /wemoo:autoplan, /wemoo:document-release, /wemoo:codex, /wemoo:qa-only, or /wemoo:setup-browser-cookies.",
   "author": {
-    "name": "agwax",
-    "url": "https://github.com/agwax"
+    "name": "avadco",
+    "url": "https://github.com/avadco"
   },
-  "repository": "https://github.com/agwax/wemoo",
+  "repository": "https://github.com/avadco/wemoo",
   "license": "MIT",
   "keywords": [
     "code-review",
