@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# wemoo-review-log — atomically log a review result
+# Usage: wemoo-review-log '{"skill":"...","timestamp":"...","status":"..."}'
+set -euo pipefail
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+eval "$("$SCRIPT_DIR/wemoo-slug" 2>/dev/null)"
+WEMOO_HOME="${WEMOO_HOME:-$HOME/.wemoo}"
+mkdir -p "$WEMOO_HOME/projects/$SLUG"
+echo "$1" >> "$WEMOO_HOME/projects/$SLUG/$BRANCH-reviews.jsonl"

@@ -1,0 +1,20 @@
+{
+  "name": "agwax-wemoo",
+  "owner": {
+    "name": "agwax",
+    "email": ""
+  },
+  "plugins": [
+    {
+      "name": "wemoo",
+      "description": "AI-powered specialist workflows — review, QA, ship, design, debug, and more. Each slash command activates a different mode.",
+      "version": "0.0.1",
+      "author": {
+        "name": "agwax",
+        "email": ""
+      },
+      "source": "./.",
+      "category": "productivity"
+    }
+  ]
+}
